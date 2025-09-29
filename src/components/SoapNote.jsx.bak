@@ -1,0 +1,1689 @@
+import React, { useState, useEffect, useRef } from "react";
+import { collection, getDocs } from "firebase/firestore";
+import { firestore } from "../firebase-config";
+import {
+  Box,
+  VStack,
+  HStack,
+  Button,
+  Menu,
+  MenuButton,
+  MenuList,
+  MenuItem,
+  Tabs,
+  TabList,
+  TabPanels,
+  Tab,
+  TabPanel,
+  Input,
+  Select,
+  Textarea,
+  Radio,
+  RadioGroup,
+  Checkbox,
+  CheckboxGroup,
+  FormControl,
+  FormLabel,
+  Stack,
+  useColorModeValue,
+  Flex,
+  Container,
+  Image,
+  Heading,
+  FormErrorMessage,
+  Text,
+  Slider,
+  SliderTrack,
+  SliderFilledTrack,
+  SliderThumb,
+  SliderMark,
+  Divider,
+  Modal,
+  ModalOverlay,
+  ModalContent,
+  ModalHeader,
+  ModalFooter,
+  ModalBody,
+  ModalCloseButton,
+  useDisclosure,
+  IconButton,
+  useBreakpointValue,
+  SimpleGrid,
+  Spacer,
+} from "@chakra-ui/react";
+import { ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, HamburgerIcon } from "@chakra-ui/icons";
+import MuscleBack from "../assets/muscle_back.png";
+import MuscleFront from "../assets/muscle_front.png";
+import { toPng } from 'html-to-image';
+import jsPDF from 'jspdf';
+import MuscleMarkup from "./MuscleMarkup";
+import ObjectiveAssessment from "./ObjectiveAssessment";
+import moment from 'moment-timezone';
+import DatePicker from 'react-datepicker';
+import "react-datepicker/dist/react-datepicker.css";
+
+const TabNavigation = ({ activeTab, setActiveTab }) => {
+  const tabs = ["SUBJECTIVE", "OBJECTIVE", "TREATMENT", "PLAN"];
+  const currentIndex = tabs.indexOf(activeTab);
+
+  const handleNavigation = (direction) => {
+    const newIndex = currentIndex + direction;
+    if (newIndex >= 0 && newIndex < tabs.length) {
+      setActiveTab(tabs[newIndex]);
+    }
+  };
+
+  return (
+    <HStack>
+      <IconButton
+        icon={<ChevronLeftIcon />}
+        onClick={() => handleNavigation(-1)}
+        isDisabled={currentIndex === 0}
+      />
+      <IconButton
+        icon={<ChevronRightIcon />}
+        onClick={() => handleNavigation(1)}
+        isDisabled={currentIndex === tabs.length - 1}
+      />
+    </HStack>
+  );
+};
+
+const SoapNote = () => {
+  const [activeSection, setActiveSection] = useState("CLIENT INFO");
+  const [soapType, setSoapType] = useState("Basic SOAP");
+  const [activeTab, setActiveTab] = useState("TREATMENT GOAL");
+  const [practitioners, setPractitioners] = useState([]);
+  const [typeOfMessages, setTypeOfMessages] = useState([]);
+  const [selectedMuscleView, setSelectedMuscleView] = useState("m_front");
+  const [frontCircles, setFrontCircles] = useState([]);
+  const [backCircles, setBackCircles] = useState([]);
+  const [formData, setFormData] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    mobileNo: "",
+    service: "",
+    practitioner: null,
+    date: moment().tz('America/New_York').toDate(),
+
+    primaryReason: "",
+    treatedBefore: "",
+    treatmentGoal: "",
+    subjective: "",
+    objective: "",
+    assessment: "",
+    treatmentPlan: "",
+    additionalComments: "",
+    testsPerformed: [],
+    areasTreated: [],
+    selfCareRecommendations: "",
+    painIntensity: 0,
+    painSensation: [],
+    painTimePattern: "",
+    painStartDate: moment().tz('America/New_York').toDate(),
+    painCauseIncident: "",
+    seenPractitioners: [],
+    areaOfFocus: "",
+    techniquesUsed: [],
+    clientResponse: "",
+    treatmentAdditionalComments: "",
+  });
+  const [errors, setErrors] = useState({});
+  const [isSubmitted, setIsSubmitted] = useState(false);
+  const { isOpen, onOpen, onClose } = useDisclosure();
+  const targetRef = useRef(null);
+
+  const handleBackToEdit = () => {
+    setIsSubmitted(false);
+  };
+
+  useEffect(() => {
+    fetchPractitioners();
+    fetchTypeOfMessages();
+  }, []);
+
+  const fetchPractitioners = async () => {
+    const practitionersCollection = collection(firestore, "Practitioner");
+    const practitionersSnapshot = await getDocs(practitionersCollection);
+    const practitionersList = practitionersSnapshot.docs.map((doc) => ({
+      id: doc.data().practitioner_id,
+      name: doc.data().name,
+    }));
+    setPractitioners(practitionersList);
+  };
+
+  const fetchTypeOfMessages = async () => {
+    const typeOfMessagesCollection = collection(firestore, "TypeOfMessage");
+    const typeOfMessagesSnapshot = await getDocs(typeOfMessagesCollection);
+    const typeOfMessagesList = typeOfMessagesSnapshot.docs.map((doc) => ({
+      id: doc.id,
+      value: doc.data().value,
+    }));
+    setTypeOfMessages(typeOfMessagesList);
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData({ ...formData, [name]: value });
+
+    // Clear error for the field if it's filled
+    if (value && errors[name]) {
+      setErrors(prevErrors => ({ ...prevErrors, [name]: '' }));
+    }
+  };
+
+  const validateClientInfo = () => {
+    const newErrors = {};
+    const requiredFields = ['firstName', 'lastName', 'mobileNo', 'service', 'practitioner', 'date'];
+    
+    requiredFields.forEach(field => {
+      if (!formData[field]) {
+        newErrors[field] = 'This field is required';
+      }
+    });
+
+    if (!formData.practitioner || !formData.practitioner.id) {
+      newErrors.practitioner = 'This field is required';
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleNext = () => {
+    if (validateClientInfo()) {
+      setActiveSection("TREATMENT NOTE");
+    }
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (validateClientInfo()) {
+      setIsSubmitted(true);
+    }else{
+      setActiveSection("CLIENT INFO");
+    }
+  };
+
+  const bgColor = useColorModeValue("white", "gray.800");
+  const borderColor = useColorModeValue("gray.200", "gray.700");
+
+  const getColorByIndex = (index) => {
+    const colors = [
+      "#FF6B6B",
+      "#4ECDC4",
+      "#45B7D1",
+      "#FFA07A",
+      "#98D8C8",
+      "#F06292",
+      "#AED581",
+      "#FFD54F",
+    ];
+    return colors[index % colors.length];
+  };
+
+  const handleImageClick = (e) => {
+    const rect = e.target.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const newCircleIndex = (
+      selectedMuscleView === "m_front" ? frontCircles : backCircles
+    ).length;
+    const newCircle = {
+      x: (x / rect.width) * 100,
+      y: (y / rect.height) * 100,
+      index: newCircleIndex + 1,
+      color: getColorByIndex(newCircleIndex),
+      note: "",
+    };
+    if (selectedMuscleView === "m_front") {
+      setFrontCircles([...frontCircles, newCircle]);
+    } else {
+      setBackCircles([...backCircles, newCircle]);
+    }
+  };
+
+  const handleNoteChange = (index, note) => {
+    if (selectedMuscleView === "m_front") {
+      setFrontCircles(
+        frontCircles.map((circle, i) =>
+          i === index ? { ...circle, note } : circle
+        )
+      );
+    } else {
+      setBackCircles(
+        backCircles.map((circle, i) =>
+          i === index ? { ...circle, note } : circle
+        )
+      );
+    }
+  };
+
+  const handleDeleteCircle = (index) => {
+    if (selectedMuscleView === "m_front") {
+      setFrontCircles(frontCircles.filter((_, i) => i !== index));
+    } else {
+      setBackCircles(backCircles.filter((_, i) => i !== index));
+    }
+  };
+
+  const handleClear = () => {
+    onOpen();
+  };
+
+  const confirmClear = () => {
+    setFormData({
+      firstName: "",
+      lastName: "",
+      email: "",
+      mobileNo: "",
+      service: "",
+      practitioner: null,
+      date: moment().tz('America/New_York').toDate(),
+      primaryReason: "",
+      treatedBefore: "",
+      treatmentGoal: "",
+      subjective: "",
+      objective: "",
+      assessment: "",
+      treatmentPlan: "",
+      additionalComments: "",
+      testsPerformed: [],
+      areasTreated: [],
+      selfCareRecommendations: "",
+      painIntensity: 0,
+      painSensation: [],
+      painTimePattern: "",
+      painStartDate: moment().tz('America/New_York').toDate(),
+      painCauseIncident: "",
+      seenPractitioners: [],
+      areaOfFocus: "",
+      techniquesUsed: [],
+      clientResponse: "",
+      treatmentAdditionalComments: "",
+    });
+    onClose();
+  };
+
+  const handleSaveToPDF = async () => {
+    const element = targetRef.current;
+    const scale = 2; 
+    const options = {
+      quality: 1,
+      scale: scale,
+      width: element.offsetWidth * scale,
+      height: element.offsetHeight * scale,
+      style: {
+        transform: `scale(${scale})`,
+        transformOrigin: 'top left',
+        width: `${element.offsetWidth}px`,
+        height: `${element.offsetHeight}px`,
+      },
+    };
+
+    try {
+      const canvas = await toPng(element, options);
+      
+      const pdf = new jsPDF({
+        orientation: 'portrait',
+        unit: 'px',
+        format: [element.offsetWidth + 60, element.offsetHeight + 60],
+        hotfixes: ['px_scaling'],
+      });
+
+      pdf.addImage(canvas, 'PNG', 30, 30, element.offsetWidth, element.offsetHeight, '', 'FAST');
+      
+      // Optional: Set PDF properties
+      pdf.setProperties({
+        title: 'SOAP Note',
+        subject: 'Treatment Note',
+        author: 'Your Clinic Name',
+        keywords: 'SOAP, treatment, note',
+        creator: 'Your Application Name'
+      });
+
+      // Generate the file name
+      const clientName = formData.firstName.replace(/\s+/g, '');
+      const clientLastName = formData.lastName.replace(/\s+/g, '');
+      const dateNow = moment().tz('America/New_York').format('YYYY-MM-DD');
+      const fileName = `${clientName}${clientLastName}_${dateNow}_soap.pdf`;
+
+      pdf.save(fileName);
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      // Handle error (e.g., show an error message to the user)
+    }
+  };
+
+  const handleDateChange = (date, fieldName) => {
+    setFormData({ ...formData, [fieldName]: moment(date).tz('America/New_York').toDate() });
+  };
+
+  const formatDate = (date) => {
+    return date ? moment(date).tz('America/New_York').format('MM/DD/YYYY') : '';
+  };
+
+  const isMobile = useBreakpointValue({ base: true, md: false });
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const renderNavigation = () => (
+    <VStack spacing={4} align='stretch' width="100%">
+      <Button
+        variant={activeSection === "CLIENT INFO" ? "solid" : "ghost"}
+        colorScheme='teal'
+        justifyContent='flex-start'
+        onClick={() => {
+          setActiveSection("CLIENT INFO");
+          setMobileMenuOpen(false);
+        }}
+        width="100%"
+      >
+        CLIENT INFO
+      </Button>
+      <Button
+        variant={activeSection === "TREATMENT NOTE" ? "solid" : "ghost"}
+        colorScheme='teal'
+        justifyContent='flex-start'
+        onClick={() => {
+          setActiveSection("TREATMENT NOTE");
+          setMobileMenuOpen(false);
+        }}
+        width="100%"
+      >
+        TREATMENT NOTE
+      </Button>
+    </VStack>
+  );
+
+  const renderClientInfo = () => (
+    <VStack spacing={6} align='stretch'>
+      <Heading size='md'>Client Information</Heading>
+      <SimpleGrid columns={isMobile ? 1 : 2} spacing={6}>
+        <FormControl isInvalid={errors.firstName}>
+          <FormLabel>First Name</FormLabel>
+          <Input
+            name='firstName'
+            value={formData.firstName}
+            onChange={handleChange}
+            placeholder='First Name'
+            required
+          />
+          <FormErrorMessage>{errors.firstName}</FormErrorMessage>
+        </FormControl>
+        <FormControl isInvalid={errors.lastName}>
+          <FormLabel>Last Name</FormLabel>
+          <Input
+            name='lastName'
+            value={formData.lastName}
+            onChange={handleChange}
+            placeholder='Last Name'
+            required
+          />
+          <FormErrorMessage>{errors.lastName}</FormErrorMessage>
+        </FormControl>
+      </SimpleGrid>
+      <FormControl>
+        <FormLabel>Email</FormLabel>
+        <Input
+          name='email'
+          value={formData.email}
+          onChange={handleChange}
+          placeholder='Email'
+          type='email'
+        />
+      </FormControl>
+      <FormControl isInvalid={errors.mobileNo}>
+        <FormLabel>Mobile No.</FormLabel>
+        <Input
+          name='mobileNo'
+          value={formData.mobileNo}
+          onChange={handleChange}
+          placeholder='Mobile No.'
+          required
+        />
+        <FormErrorMessage>{errors.mobileNo}</FormErrorMessage>
+      </FormControl>
+      <FormControl isInvalid={errors.service}>
+        <FormLabel>Service</FormLabel>
+        <Select
+          name='service'
+          value={formData.service}
+          onChange={handleChange}
+          placeholder='Select Service'
+          required
+        >
+          {typeOfMessages.map((type) => (
+            <option key={type.id} value={type.value}>
+              {type.value}
+            </option>
+          ))}
+        </Select>
+        <FormErrorMessage>{errors.service}</FormErrorMessage>
+      </FormControl>
+      <FormControl isInvalid={errors.practitioner}>
+        <FormLabel>Practitioner</FormLabel>
+        <Select
+          name='practitioner'
+          value={formData.practitioner ? formData.practitioner.id : ''}
+          onChange={(e) => {
+            const selectedPractitioner = practitioners.find(p => p.id === e.target.value);
+            setFormData(prevData => ({
+              ...prevData,
+              practitioner: selectedPractitioner ? {
+                id: selectedPractitioner.id,
+                name: selectedPractitioner.name
+              } : null
+            }));
+          }}
+          placeholder='Select Practitioner'
+          required
+        >
+          {practitioners.map((practitioner) => (
+            <option key={practitioner.id} value={practitioner.id}>
+              {practitioner.name}
+            </option>
+          ))}
+        </Select>
+        <FormErrorMessage>{errors.practitioner}</FormErrorMessage>
+      </FormControl>
+      <FormControl isInvalid={errors.date}>
+        <FormLabel>Date</FormLabel>
+        <DatePicker
+          selected={formData.date}
+          onChange={(date) => handleDateChange(date, 'date')}
+          className={`shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline ${
+            errors.date ? "border-red-500" : ""
+          }`}
+          dateFormat="MM/dd/yyyy"
+          showMonthDropdown
+          showYearDropdown
+          dropdownMode="select"
+        />
+        <FormErrorMessage>{errors.date}</FormErrorMessage>
+      </FormControl>
+
+      <HStack justifyContent='flex-end' mt={8} spacing={4}>
+        <Button onClick={handleClear} colorScheme='gray'>
+          Clear
+        </Button>
+        <Button onClick={handleNext} colorScheme='teal'>
+          Next
+        </Button>
+      </HStack>
+
+      <Modal isOpen={isOpen} onClose={onClose}>
+        <ModalOverlay />
+        <ModalContent>
+          <ModalHeader>Clear Form</ModalHeader>
+          <ModalCloseButton />
+          <ModalBody>
+            Are you sure you want to clear all client information?
+          </ModalBody>
+          <ModalFooter>
+            <Button colorScheme='gray' mr={3} onClick={onClose}>
+              Cancel
+            </Button>
+            <Button colorScheme='red' onClick={confirmClear}>
+              Clear
+            </Button>
+          </ModalFooter>
+        </ModalContent>
+      </Modal>
+    </VStack>
+  );
+
+  const renderTreatmentNote = () => (
+    <>
+      <VStack spacing={6} align='flex-start'>
+        <Heading size='md'>Treatment Note</Heading>
+        <Menu>
+          <MenuButton as={Button} rightIcon={<ChevronDownIcon />}>
+            {soapType}
+          </MenuButton>
+          <MenuList>
+            <MenuItem onClick={() => {
+              setSoapType("Basic SOAP");
+              setActiveTab("TREATMENT GOAL");
+            }}>
+              Basic SOAP
+            </MenuItem>
+            <MenuItem onClick={() => {
+              setSoapType("Detailed SOAP");
+              setActiveTab("SUBJECTIVE");
+            }}>
+              Detailed SOAP
+            </MenuItem>
+          </MenuList>
+        </Menu>
+      </VStack>
+      <br />
+      <VStack spacing={6} align='stretch'>
+        {soapType === "Basic SOAP" ? (
+          <Tabs
+            variant='enclosed'
+            onChange={(index) =>
+              setActiveTab(
+                [
+                  "TREATMENT GOAL",
+                  "TREATMENT NOTES",
+                  "SUBJECTIVE",
+                  "OBJECTIVE",
+                  "TREATMENT",
+                  "PLAN",
+                ][index]
+              )
+            }
+          >
+            <TabList>
+              <Tab>TREATMENT GOAL</Tab>
+              <Tab>TREATMENT NOTES</Tab>
+            </TabList>
+
+            <TabPanels>
+              <TabPanel>{renderBasicSoap("TREATMENT GOAL")}</TabPanel>
+              <TabPanel>{renderBasicSoap("TREATMENT NOTES")}</TabPanel>
+            </TabPanels>
+          </Tabs>
+        ) : (
+          <Tabs
+            variant='enclosed'
+            index={["SUBJECTIVE", "OBJECTIVE", "TREATMENT", "PLAN"].indexOf(activeTab)}
+            onChange={(index) => setActiveTab(["SUBJECTIVE", "OBJECTIVE", "TREATMENT", "PLAN"][index])}
+          >
+            <Flex direction={isMobile ? 'column' : 'row'} width="100%">
+              <TabList flexDirection={ 'row'} width={isMobile ? '100%' : 'auto'}>
+                <Tab width={isMobile ? '100%' : 'auto'}>{isMobile ? 'SUBJ' : 'SUBJECTIVE'}</Tab>
+                <Tab width={isMobile ? '100%' : 'auto'}>{isMobile ? 'OBJ' : 'OBJECTIVE'}</Tab>
+                <Tab width={isMobile ? '100%' : 'auto'}>{isMobile ? 'TREAT' : 'TREATMENT'}</Tab>
+                <Tab width={isMobile ? '100%' : 'auto'}>{isMobile ? 'PLAN' : 'PLAN'}</Tab>
+              </TabList>
+              {!isMobile && (
+                <Spacer />
+              )}
+              <Box mt={isMobile ? 4 : 0}>
+                <TabNavigation activeTab={activeTab} setActiveTab={setActiveTab} />
+              </Box>
+            </Flex>
+
+            <TabPanels>
+              <TabPanel>{renderDetailedSoap("SUBJECTIVE")}</TabPanel>
+              <TabPanel>{renderDetailedSoap("OBJECTIVE")}</TabPanel>
+              <TabPanel>{renderDetailedSoap("TREATMENT")}</TabPanel>
+              <TabPanel>{renderDetailedSoap("PLAN")}</TabPanel>
+            </TabPanels>
+          </Tabs>
+        )}
+      </VStack>
+
+
+    </>
+  );
+
+  const renderBasicSoap = (tab) =>
+    tab === "TREATMENT GOAL" ? (
+      <VStack spacing={4} align='stretch'>
+        <FormControl>
+          <FormLabel>What is the primary reason for visit?</FormLabel>
+          <RadioGroup
+            name='primaryReason'
+            value={formData.primaryReason}
+            onChange={(value) =>
+              handleChange({ target: { name: "primaryReason", value } })
+            }
+          >
+            <Stack>
+              {[
+                "Relieve pain",
+                "Relieve tension",
+                "Relieve stress",
+                "Relieve anxiety",
+                "Improve mobility",
+                "Improve quality of life (sleep, mood, etc.)",
+                "Relaxation",
+                "Other",
+              ].map((reason) => (
+                <Radio key={reason} value={reason}>
+                  {reason}
+                </Radio>
+              ))}
+            </Stack>
+          </RadioGroup>
+        </FormControl>
+
+        <FormControl>
+          <FormLabel>Have we treated you for this in the past?</FormLabel>
+          <RadioGroup
+            name='treatedBefore'
+            value={formData.treatedBefore}
+            onChange={(value) =>
+              handleChange({ target: { name: "treatedBefore", value } })
+            }
+          >
+            <Stack>
+              {["Yes", "No", "Unsure"].map((option) => (
+                <Radio key={option} value={option}>
+                  {option}
+                </Radio>
+              ))}
+            </Stack>
+          </RadioGroup>
+        </FormControl>
+
+        <FormControl>
+          <FormLabel>Treatment goal</FormLabel>
+          <Textarea
+            name='treatmentGoal'
+            value={formData.treatmentGoal}
+            onChange={handleChange}
+          />
+        </FormControl>
+      </VStack>
+    ) : (
+      <VStack spacing={4} align='stretch'>
+        <MuscleMarkup
+          selectedMuscleView={selectedMuscleView}
+          setSelectedMuscleView={setSelectedMuscleView}
+          frontImage={MuscleFront}
+          backImage={MuscleBack}
+          frontCircles={frontCircles}
+          backCircles={backCircles}
+          handleImageClick={handleImageClick}
+          handleNoteChange={handleNoteChange}
+          handleDeleteCircle={handleDeleteCircle}
+          labelText='Click on the image to start markup...'
+        />
+        <FormControl>
+          <FormLabel>Subjective (information provided by the client)</FormLabel>
+          <Textarea
+            name='subjective'
+            value={formData.subjective}
+            onChange={handleChange}
+          />
+        </FormControl>
+
+        <FormControl>
+          <FormLabel>
+            Objective (physical examination and test results)
+          </FormLabel>
+          <Textarea
+            name='objective'
+            value={formData.objective}
+            onChange={handleChange}
+          />
+        </FormControl>
+
+        <FormControl>
+          <FormLabel>
+            Assessment (summary and conclusion from examination)
+          </FormLabel>
+          <Textarea
+            name='assessment'
+            value={formData.assessment}
+            onChange={handleChange}
+          />
+        </FormControl>
+
+        <FormControl>
+          <FormLabel>Treatment Plan</FormLabel>
+          <Textarea
+            name='treatmentPlan'
+            value={formData.treatmentPlan}
+            onChange={handleChange}
+          />
+        </FormControl>
+      </VStack>
+    );
+
+  const renderDetailedSoap = (tab) => {
+    switch (tab) {
+      case "SUBJECTIVE":
+        return (
+          <VStack spacing={4} align='stretch'>
+            <FormControl>
+              <FormLabel>What&apos;s the primary reason for visit?</FormLabel>
+              <RadioGroup
+                name='primaryReason'
+                value={formData.primaryReason}
+                onChange={(value) =>
+                  handleChange({ target: { name: "primaryReason", value } })
+                }
+              >
+                <Stack>
+                  {[
+                    "Relieve pain",
+                    "Relieve tension",
+                    "Relieve stress",
+                    "Relieve anxiety",
+                    "Improve mobility",
+                    "Improve quality of life (sleep, mood, etc.)",
+                    "Relaxation",
+                    "Other",
+                  ].map((reason) => (
+                    <Radio key={reason} value={reason}>
+                      {reason}
+                    </Radio>
+                  ))}
+                </Stack>
+              </RadioGroup>
+            </FormControl>
+
+            {(formData.primaryReason === "Relieve pain" ||
+              formData.primaryReason === "Relieve tension") && (
+              <>
+                <MuscleMarkup
+                  selectedMuscleView={selectedMuscleView}
+                  setSelectedMuscleView={setSelectedMuscleView}
+                  frontImage={MuscleFront}
+                  backImage={MuscleBack}
+                  frontCircles={frontCircles}
+                  backCircles={backCircles}
+                  handleImageClick={handleImageClick}
+                  handleNoteChange={handleNoteChange}
+                  handleDeleteCircle={handleDeleteCircle}
+                  labelText='Indicate the area(s) of pain'
+                />
+
+                <FormControl>
+                  <FormLabel>Intensity of pain (0-10)</FormLabel>
+                  <Slider
+                    min={0}
+                    max={10}
+                    step={1}
+                    name='painIntensity'
+                    value={formData.painIntensity || 0}
+                    onChange={(value) =>
+                      handleChange({ target: { name: "painIntensity", value } })
+                    }
+                  >
+                    <SliderMark value={0}>0</SliderMark>
+                    <SliderMark value={1}>1</SliderMark>
+                    <SliderMark value={2}>2</SliderMark>
+                    <SliderMark value={3}>3</SliderMark>
+                    <SliderMark value={4}>4</SliderMark>
+                    <SliderMark value={5}>5</SliderMark>
+                    <SliderMark value={6}>6</SliderMark>
+                    <SliderMark value={7}>7</SliderMark>
+                    <SliderMark value={8}>8</SliderMark>
+                    <SliderMark value={9}>9</SliderMark>
+                    <SliderMark value={10}>10</SliderMark>
+                    <SliderTrack>
+                      <SliderFilledTrack />
+                    </SliderTrack>
+                    <SliderThumb />
+                  </Slider>
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel>
+                    Sensation of pain (select all that apply)
+                  </FormLabel>
+                  <CheckboxGroup
+                    colorScheme='blue'
+                    value={formData.painSensation || []}
+                    onChange={(value) =>
+                      setFormData({ ...formData, painSensation: value })
+                    }
+                  >
+                    <VStack align='start'>
+                      {[
+                        "Select all",
+                        "Dull",
+                        "Cold",
+                        "Numb",
+                        "Sharp",
+                        "Burning",
+                        "Tender",
+                        "Aching",
+                        "Itchy",
+                        "Sensitive",
+                        "Cramping",
+                        "Radiating",
+                        "Throbbing",
+                        "Shooting",
+                        "Tingling",
+                        "Pressure",
+                        "Stiff",
+                        "Other",
+                      ].map((sensation) => (
+                        <Checkbox key={sensation} value={sensation}>
+                          {sensation}
+                        </Checkbox>
+                      ))}
+                    </VStack>
+                  </CheckboxGroup>
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel>Time pattern of pain</FormLabel>
+                  <RadioGroup
+                    name='painTimePattern'
+                    value={formData.painTimePattern}
+                    onChange={(value) =>
+                      handleChange({
+                        target: { name: "painTimePattern", value },
+                      })
+                    }
+                  >
+                    <Stack>
+                      <Radio value='Constant'>
+                        Constant (Pain does not change much from one moment to
+                        another)
+                      </Radio>
+                      <Radio value='Variable'>
+                        Variable (Pain all the time. Moments of more pain or
+                        varying types of pain)
+                      </Radio>
+                      <Radio value='Intermittent'>
+                        Intermittent (I feel pain sometimes but I am pain-free
+                        at other times)
+                      </Radio>
+                      <Radio value='Other'>Other</Radio>
+                    </Stack>
+                  </RadioGroup>
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel>Approximately when did the pain start?</FormLabel>
+                  <DatePicker
+                    selected={formData.painStartDate}
+                    onChange={(date) => handleDateChange(date, 'painStartDate')}
+                    className="shadow appearance-none border rounded w-full py-2 px-3 text-gray-700 leading-tight focus:outline-none focus:shadow-outline"
+                    dateFormat="MM/dd/yyyy"
+                    showMonthDropdown
+                    showYearDropdown
+                    dropdownMode="select"
+                  />
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel>
+                    Was there a specific incident that caused this pain?
+                  </FormLabel>
+                  <Textarea
+                    name='painCauseIncident'
+                    value={formData.painCauseIncident || ""}
+                    onChange={handleChange}
+                  />
+                </FormControl>
+
+                <FormControl>
+                  <FormLabel>
+                    Have you seen other healthcare practitioners about this
+                    issue?
+                  </FormLabel>
+                  <CheckboxGroup
+                    colorScheme='blue'
+                    value={formData.seenPractitioners || []}
+                    onChange={(value) =>
+                      setFormData({ ...formData, seenPractitioners: value })
+                    }
+                  >
+                    <VStack align='start'>
+                      {[
+                        "Physician",
+                        "Massage Therapist",
+                        "Physical Therapist",
+                        "Chiropractor",
+                        "Other",
+                      ].map((practitioner) => (
+                        <Checkbox key={practitioner} value={practitioner}>
+                          {practitioner}
+                        </Checkbox>
+                      ))}
+                    </VStack>
+                  </CheckboxGroup>
+                </FormControl>
+              </>
+            )}
+
+            {[
+              "Relieve stress",
+              "Relieve anxiety",
+              "Improve mobility",
+              "Improve quality of life (sleep, mood, etc.)",
+              "Relaxation",
+            ].includes(formData.primaryReason) && (
+              <FormControl>
+                <FormLabel>Treatment goal</FormLabel>
+                <Textarea
+                  name='treatmentGoal'
+                  value={formData.treatmentGoal}
+                  onChange={handleChange}
+                  placeholder='Describe the treatment goal...'
+                />
+              </FormControl>
+            )}
+
+            <FormControl>
+              <FormLabel>Additional comments</FormLabel>
+              <Textarea
+                name='additionalComments'
+                value={formData.additionalComments}
+                onChange={handleChange}
+              />
+            </FormControl>
+            <TabNavigation activeTab={activeTab} setActiveTab={setActiveTab} />
+          </VStack>
+        );
+      case "OBJECTIVE":
+        return (
+          <VStack spacing={4} align='stretch'>
+            <FormControl>
+              <FormLabel>Select all tests performed</FormLabel>
+              <CheckboxGroup
+                colorScheme='blue'
+                value={formData.testsPerformed}
+                onChange={(value) =>
+                  setFormData({ ...formData, testsPerformed: value })
+                }
+              >
+                <Stack spacing={2}>
+                  {[
+                    "Posture assessment of spine",
+                    "Posture assessment of shoulders",
+                    "Posture assessment of pelvis",
+                    "Range of motion",
+                    "Palpation",
+                  ].map((test) => (
+                    <Checkbox key={test} value={test}>
+                      {test}
+                    </Checkbox>
+                  ))}
+                </Stack>
+              </CheckboxGroup>
+            </FormControl>
+            <ObjectiveAssessment
+              formData={formData}
+              handleChange={handleChange}
+            />
+            <TabNavigation activeTab={activeTab} setActiveTab={setActiveTab} />
+          </VStack>
+        );
+      case "TREATMENT":
+        return (
+          <VStack spacing={4} align='stretch'>
+            <FormControl>
+              <FormLabel>Areas treated</FormLabel>
+              <CheckboxGroup
+                colorScheme='blue'
+                value={formData.areasTreated}
+                onChange={(value) =>
+                  setFormData({ ...formData, areasTreated: value })
+                }
+              >
+                <Stack spacing={2}>
+                  {[
+                    "Full body",
+                    "Jaw",
+                    "Neck",
+                    "Chest",
+                    "Abdomen",
+                    "Back (upper)",
+                    "Back (mid)",
+                    "Back (lower)",
+                    "Shoulder",
+                    "Arm",
+                    "Hand",
+                    "Hip",
+                    "Leg (upper)",
+                    "Leg (lower)",
+                    "Foot",
+                    "Other",
+                  ].map((area) => (
+                    <Checkbox key={area} value={area}>
+                      {area}
+                    </Checkbox>
+                  ))}
+                </Stack>
+              </CheckboxGroup>
+            </FormControl>
+            <FormControl>
+              <FormLabel>Area of focus</FormLabel>
+              <Input
+                name='areaOfFocus'
+                value={formData.areaOfFocus || ""}
+                onChange={handleChange}
+              />
+            </FormControl>
+            <FormControl>
+              <FormLabel>Techniques used</FormLabel>
+              <CheckboxGroup
+                colorScheme='blue'
+                value={formData.techniquesUsed || []}
+                onChange={(value) =>
+                  setFormData({ ...formData, techniquesUsed: value })
+                }
+              >
+                <Stack spacing={2}>
+                  {[
+                    "Massage therapy",
+                    "Craniosacral",
+                    "Cupping",
+                    "Joint mobilization",
+                    "Lymph drainage",
+                    "Myofascial release",
+                    "Neuromobalization",
+                    "Stretching",
+                    "Taping",
+                    "Trigger point",
+                  ].map((technique) => (
+                    <Checkbox key={technique} value={technique}>
+                      {technique}
+                    </Checkbox>
+                  ))}
+                </Stack>
+              </CheckboxGroup>
+            </FormControl>
+
+            <FormControl>
+              <FormLabel>How did the client respond to treatment?</FormLabel>
+              <Textarea
+                name='clientResponse'
+                value={formData.clientResponse || ""}
+                onChange={handleChange}
+              />
+            </FormControl>
+
+            <FormControl>
+              <FormLabel>Additional comments</FormLabel>
+              <Textarea
+                name='treatmentAdditionalComments'
+                value={formData.treatmentAdditionalComments || ""}
+                onChange={handleChange}
+              />
+            </FormControl>
+            <TabNavigation activeTab={activeTab} setActiveTab={setActiveTab} />
+          </VStack>
+        );
+      case "PLAN":
+        return (
+          <VStack spacing={4} align='stretch'>
+            <FormControl>
+              <FormLabel>Treatment plan</FormLabel>
+              <Textarea
+                name='treatmentPlan'
+                value={formData.treatmentPlan}
+                onChange={handleChange}
+              />
+            </FormControl>
+
+            <FormControl>
+              <FormLabel>Self-care recommendations</FormLabel>
+              <Textarea
+                name='selfCareRecommendations'
+                value={formData.selfCareRecommendations}
+                onChange={handleChange}
+              />
+            </FormControl>
+            <TabNavigation activeTab={activeTab} setActiveTab={setActiveTab} />
+          </VStack>
+        );
+      default:
+        return null;
+    }
+  };
+
+  const renderSubmittedForm = () => (
+    <VStack spacing={6} align='stretch' ref={targetRef}>
+      <Box textAlign='left'>
+        <Heading size='md'>TREATMENT NOTE</Heading>
+        <Text fontSize='2xl' fontWeight='bold' mt={2}>
+          {formData.firstName} {formData.lastName}
+        </Text>
+        <Text fontSize='lg'>Service: {formData.service}</Text>
+        <Text fontSize='lg'  mb={6}>Practitioner: {formData.practitioner.name}</Text>
+        <Divider borderColor='black' borderWidth='1px' />
+      </Box>
+
+      
+      <Box>
+        <Heading size='md' pb={4} >{soapType}</Heading>
+        {soapType === "Basic SOAP" ? (
+          <>
+            <Heading size='sm' pt={4}>TREATMENT GOAL</Heading>
+            <Text fontWeight='bold'>What is the primary reason for visit?</Text>
+            <Text>- {formData.primaryReason || ""}</Text>
+            <Text fontWeight='bold'>Have we treated you for this in the past?</Text>
+            <Text>- {formData.treatedBefore || ""}</Text>
+            <Text fontWeight='bold'>Treatment goal</Text>
+            <Text>- {formData.treatmentGoal || ""}</Text>
+
+            <Heading size='sm' pt={4}>TREATMENT NOTES</Heading>
+            {(frontCircles.length > 0 || backCircles.length > 0) && (
+              <>
+                <Heading size='sm' >Muscle Diagrams</Heading>
+
+                {frontCircles.length > 0 && (
+                  <>
+                    <Text fontWeight='bold'>Muscular - Front:</Text>
+                    <Box position='relative' width='320px' height='605px'>
+                      <Image
+                        src={MuscleFront}
+                        alt='Muscle Front'
+                        width='320px'
+                        height='605px'
+                      />
+                      {frontCircles.map((circle, index) => (
+                        <Box
+                          key={index}
+                          position='absolute'
+                          left={`calc(${circle.x}% - 10px)`}
+                          top={`calc(${circle.y}% - 10px)`}
+                          width='20px'
+                          height='20px'
+                          borderRadius='50%'
+                          backgroundColor={circle.color}
+                          display='flex'
+                          alignItems='center'
+                          justifyContent='center'
+                          color='white'
+                          fontSize='12px'
+                        >
+                          {circle.index}
+                        </Box>
+                      ))}
+                    </Box>
+                    {frontCircles.map((circle, index) => (
+                      <HStack key={index} alignItems="center" spacing={2}>
+                        <Box
+                          width='20px'
+                          height='20px'
+                          borderRadius='50%'
+                          backgroundColor={circle.color}
+                          display='flex'
+                          alignItems='center'
+                          justifyContent='center'
+                          color='white'
+                          fontSize='12px'
+                        >
+                          {circle.index}
+                        </Box>
+                        <Text>{circle.note || ""}</Text>
+                      </HStack>
+                    ))}
+                  </>
+                )}
+
+                {backCircles.length > 0 && (
+                  <>
+                    <Text fontWeight='bold'>Muscular - Back:</Text>
+                    <Box position='relative' width='320px' height='605px'>
+                      <Image
+                        src={MuscleBack}
+                        alt='Muscle Back'
+                        width='320px'
+                        height='605px'
+                      />
+                      {backCircles.map((circle, index) => (
+                        <Box
+                          key={index}
+                          position='absolute'
+                          left={`calc(${circle.x}% - 10px)`}
+                          top={`calc(${circle.y}% - 10px)`}
+                          width='20px'
+                          height='20px'
+                          borderRadius='50%'
+                          backgroundColor={circle.color}
+                          display='flex'
+                          alignItems='center'
+                          justifyContent='center'
+                          color='white'
+                          fontSize='12px'
+                        >
+                          {circle.index}
+                        </Box>
+                      ))}
+                    </Box>
+                    {backCircles.map((circle, index) => (
+                      <HStack key={index} alignItems="center" spacing={2}>
+                        <Box
+                          width='20px'
+                          height='20px'
+                          borderRadius='50%'
+                          backgroundColor={circle.color}
+                          display='flex'
+                          alignItems='center'
+                          justifyContent='center'
+                          color='white'
+                          fontSize='12px'
+                        >
+                          {circle.index}
+                        </Box>
+                        <Text>{circle.note || ""}</Text>
+                      </HStack>
+                    ))}
+                  </>
+                )}
+              </>
+            )}
+
+            <Text fontWeight='bold'>Subjective (information provided by the client)</Text>
+            <Text>- {formData.subjective || ""}</Text>
+            <Text fontWeight='bold'>Objective (physical examination and test results)</Text>
+            <Text>- {formData.objective || ""}</Text>
+            <Text fontWeight='bold'>Assessment (summary and conclusion from examination)</Text>
+            <Text>- {formData.assessment || ""}</Text>
+            <Text fontWeight='bold'>Treatment Plan</Text>
+            <Text>- {formData.treatmentPlan || ""}</Text>
+          </>
+        ) : (
+          <>
+            <Heading size='sm'>SUBJECTIVE</Heading>
+            <Text fontWeight='bold'>What&apos;s the primary reason for visit?</Text>
+            <Text>- {formData.primaryReason || ""}</Text>
+
+            {(formData.primaryReason === "Relieve pain" ||
+              formData.primaryReason === "Relieve tension") && (
+              <>
+                <Heading size='xs' mt={4}>
+                  Pain Details
+                </Heading>
+
+                {(frontCircles.length > 0 || backCircles.length > 0) && (
+                  <>
+                    <Text fontWeight='bold'>Indicate the area(s) of pain:</Text>
+                    {frontCircles.length > 0 && (
+                      <>
+                        <Text fontWeight='bold'>Front:</Text>
+                        <Box position='relative' width='320px' height='605px'>
+                          <Image
+                            src={MuscleFront}
+                            alt='Muscle Front'
+                            width='320px'
+                            height='605px'
+                          />
+                          {frontCircles.map((circle, index) => (
+                            <Box
+                              key={index}
+                              position='absolute'
+                              left={`calc(${circle.x}% - 10px)`}
+                              top={`calc(${circle.y}% - 10px)`}
+                              width='20px'
+                              height='20px'
+                              borderRadius='50%'
+                              backgroundColor={circle.color}
+                              display='flex'
+                              alignItems='center'
+                              justifyContent='center'
+                              color='white'
+                              fontSize='12px'
+                            >
+                              {circle.index}
+                            </Box>
+                          ))}
+                        </Box>
+                        {frontCircles.map((circle, index) => (
+                          <HStack key={index} alignItems="center" spacing={2}>
+                            <Box
+                              width='20px'
+                              height='20px'
+                              borderRadius='50%'
+                              backgroundColor={circle.color}
+                              display='flex'
+                              alignItems='center'
+                              justifyContent='center'
+                              color='white'
+                              fontSize='12px'
+                            >
+                              {circle.index}
+                            </Box>
+                            <Text>{circle.note || ""}</Text>
+                          </HStack>
+                        ))}
+                      </>
+                    )}
+
+                    {backCircles.length > 0 && (
+                      <>
+                        <Text fontWeight='bold'>Back:</Text>
+                        <Box position='relative' width='320px' height='605px'>
+                          <Image
+                            src={MuscleBack}
+                            alt='Muscle Back'
+                            width='320px'
+                            height='605px'
+                          />
+                          {backCircles.map((circle, index) => (
+                            <Box
+                              key={index}
+                              position='absolute'
+                              left={`calc(${circle.x}% - 10px)`}
+                              top={`calc(${circle.y}% - 10px)`}
+                              width='20px'
+                              height='20px'
+                              borderRadius='50%'
+                              backgroundColor={circle.color}
+                              display='flex'
+                              alignItems='center'
+                              justifyContent='center'
+                              color='white'
+                              fontSize='12px'
+                            >
+                              {circle.index}
+                            </Box>
+                          ))}
+                        </Box>
+                        {backCircles.map((circle, index) => (
+                          <HStack key={index} alignItems="center" spacing={2}>
+                            <Box
+                              width='20px'
+                              height='20px'
+                              borderRadius='50%'
+                              backgroundColor={circle.color}
+                              display='flex'
+                              alignItems='center'
+                              justifyContent='center'
+                              color='white'
+                              fontSize='12px'
+                            >
+                              {circle.index}
+                            </Box>
+                            <Text>{circle.note || ""}</Text>
+                          </HStack>
+                        ))}
+                      </>
+                    )}
+                  </>
+                )}
+
+                <Text fontWeight='bold'>Intensity of pain:</Text>
+                <Text>- {formData.painIntensity}/10</Text>
+
+                <Text fontWeight='bold'>Sensation of pain:</Text>
+                {formData.painSensation && formData.painSensation.length > 0 ? (
+                  formData.painSensation.map((sensation, index) => (
+                    <Text key={index}>- {sensation}</Text>
+                  ))
+                ) : (
+                  <Text>- (No sensations selected)</Text>
+                )}
+
+                <Text fontWeight='bold'>Time pattern of pain:</Text>
+                <Text>- {formData.painTimePattern || ""}</Text>
+
+                <Text fontWeight='bold'>Pain start date:</Text>
+                <Text>- {formatDate(formData.painStartDate)}</Text>
+
+                <Text fontWeight='bold'>Specific incident causing pain:</Text>
+                <Text>- {formData.painCauseIncident || ""}</Text>
+
+                <Text fontWeight='bold'>Healthcare practitioners seen:</Text>
+                {formData.seenPractitioners &&
+                formData.seenPractitioners.length > 0 ? (
+                  formData.seenPractitioners.map((practitioner, index) => (
+                    <Text key={index}>- {practitioner}</Text>
+                  ))
+                ) : (
+                  <Text>- (No practitioners selected)</Text>
+                )}
+              </>
+            )}
+
+            {[
+              "Relieve stress",
+              "Relieve anxiety",
+              "Improve mobility",
+              "Improve quality of life (sleep, mood, etc.)",
+              "Relaxation",
+            ].includes(formData.primaryReason) && (
+              <>
+                <Text fontWeight='bold'>Treatment goal:</Text>
+                <Text>- {formData.treatmentGoal || ""}</Text>
+              </>
+            )}
+
+            <Text fontWeight='bold'>Additional comments:</Text>
+            <Text>- {formData.additionalComments || ""}</Text>
+
+            <Heading size='sm' pt={4}>OBJECTIVE</Heading>
+            <Text fontWeight='bold'>Tests performed:</Text>
+            {formData.testsPerformed && formData.testsPerformed.length > 0 ? (
+              formData.testsPerformed.map((test, index) => (
+                <Text key={index}>- {test}</Text>
+              ))
+            ) : (
+              <Text>- (No tests selected)</Text>
+            )}
+
+            {formData.testsPerformed &&
+              formData.testsPerformed.includes(
+                "Posture assessment of spine"
+              ) && (
+                <Box>
+                  <Text fontWeight='bold'>Posture assessment of spine:</Text>
+                  <Text>
+                    Lordosis:{" "}
+                    {formData.posture_assessment_of_spine_lordosis ||
+                      "Not specified"}
+                  </Text>
+                  <Text>
+                    Kyphosis:{" "}
+                    {formData.posture_assessment_of_spine_kyphosis ||
+                      "Not specified"}
+                  </Text>
+                  <Text>
+                    Scoliosis:{" "}
+                    {formData.posture_assessment_of_spine_scoliosis ||
+                      "Not specified"}
+                  </Text>
+                </Box>
+              )}
+
+            {formData.testsPerformed &&
+              formData.testsPerformed.includes(
+                "Posture assessment of shoulders"
+              ) && (
+                <Box>
+                  <Text fontWeight='bold'>
+                    Posture assessment of shoulders:
+                  </Text>
+                  <Text>
+                    Tilt:{" "}
+                    {formData.posture_assessment_of_shoulders_tilt ||
+                      "Not specified"}
+                  </Text>
+                  <Text>
+                    Twist:{" "}
+                    {formData.posture_assessment_of_shoulders_twist ||
+                      "Not specified"}
+                  </Text>
+                  <Text>
+                    Protraction:{" "}
+                    {formData.posture_assessment_of_shoulders_protraction ||
+                      "Not specified"}
+                  </Text>
+                </Box>
+              )}
+
+            {formData.testsPerformed &&
+              formData.testsPerformed.includes(
+                "Posture assessment of pelvis"
+              ) && (
+                <Box>
+                  <Text fontWeight='bold'>Posture assessment of pelvis:</Text>
+                  <Text>
+                    Tilt:{" "}
+                    {formData.posture_assessment_of_pelvis_tilt ||
+                      "Not specified"}
+                  </Text>
+                  <Text>
+                    Twist:{" "}
+                    {formData.posture_assessment_of_pelvis_twist ||
+                      "Not specified"}
+                  </Text>
+                  <Text>
+                    Protraction:{" "}
+                    {formData.posture_assessment_of_pelvis_protraction ||
+                      "Not specified"}
+                  </Text>
+                  <Text>
+                    Retraction:{" "}
+                    {formData.posture_assessment_of_pelvis_retraction ||
+                      "Not specified"}
+                  </Text>
+                  <Text>
+                    Additional comments:{" "}
+                    {formData.additional_posture_comments || "None"}
+                  </Text>
+                </Box>
+              )}
+
+            {formData.testsPerformed &&
+              formData.testsPerformed.includes("Range of motion") && (
+                <Box>
+                  <Text fontWeight='bold'>Range of motion:</Text>
+                  <Text>
+                    Area tested: {formData.rom_area_tested || "Not specified"}
+                  </Text>
+                  <Text>Motion: {formData.rom_motion || "Not specified"}</Text>
+                  <Text>Result: {formData.rom_result || "Not specified"}</Text>
+                  <Text>
+                    Additional comments:{" "}
+                    {formData.additional_rom_comments || "None"}
+                  </Text>
+                </Box>
+              )}
+
+            {formData.testsPerformed &&
+              formData.testsPerformed.includes("Palpation") && (
+                <Box>
+                  <Text fontWeight='bold'>Palpation:</Text>
+                  <Text>
+                    Area of the body:{" "}
+                    {formData.palpation_area || "Not specified"}
+                  </Text>
+                  <Text>
+                    Side of the body:{" "}
+                    {formData.palpation_side || "Not specified"}
+                  </Text>
+                  <Text>
+                    Tension: {formData.palpation_tension || "Not specified"}
+                  </Text>
+                  <Text>
+                    Texture: {formData.palpation_texture || "Not specified"}
+                  </Text>
+                  <Text>
+                    Tenderness:{" "}
+                    {formData.palpation_tenderness || "Not specified"}
+                  </Text>
+                  <Text>
+                    Temperature:{" "}
+                    {formData.palpation_temperature || "Not specified"}
+                  </Text>
+                  <Text>
+                    Additional comments:{" "}
+                    {formData.additional_palpation_comments || "None"}
+                  </Text>
+                </Box>
+              )}
+
+            <Heading size='sm' pt={4}>TREATMENT</Heading>
+
+            <Text fontWeight='bold'>Areas treated:</Text>
+            {formData.areasTreated && formData.areasTreated.length > 0 ? (
+              formData.areasTreated.map((area, index) => (
+                <Text key={index}>- {area}</Text>
+              ))
+            ) : (
+              <Text>- (No areas selected)</Text>
+            )}
+            <Text fontWeight='bold'>Area of focus:</Text>
+            <Text>- {formData.areaOfFocus || ""}</Text>
+            <Text fontWeight='bold'>Techniques used:</Text>
+            {formData.techniquesUsed && formData.techniquesUsed.length > 0 ? (
+              formData.techniquesUsed.map((technique, index) => (
+                <Text key={index}>- {technique}</Text>
+              ))
+            ) : (
+              <Text>- (No techniques selected)</Text>
+            )}
+
+            <Text fontWeight='bold'>Client response to treatment:</Text>
+            <Text>- {formData.clientResponse || ""}</Text>
+
+            <Text fontWeight='bold'>Additional comments:</Text>
+            <Text>- {formData.treatmentAdditionalComments || ""}</Text>
+
+            <Heading size='sm' pt={4}>PLAN</Heading>
+            <Text fontWeight='bold'>Treatment plan</Text>
+            <Text>- {formData.treatmentPlan || ""}</Text>
+            <Text fontWeight='bold'>Self-care recommendations</Text>
+            <Text>- {formData.selfCareRecommendations || ""}</Text>
+          </>
+        )}
+      </Box>
+      <Box mt={8} alignSelf='flex-start'>
+        <Divider borderColor='black' borderWidth='1px' width='200px' mb={2} />
+        <Text fontWeight='bold'>{formData.practitioner.name}</Text>
+        <Text>License #: {formData.practitioner.id}</Text>
+      </Box>
+    </VStack>
+  );
+
+  return (
+    <Box>
+      <Container maxW='container.xl' px={isMobile ? 4 : 6}>
+        <Flex direction='column' minH='calc(100vh - 70px)'>
+          {isMobile && (
+            <Box py={4}>
+              <Menu isOpen={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)}>
+                <MenuButton
+                  as={IconButton}
+                  icon={<HamburgerIcon />}
+                  variant="outline"
+                  onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                />
+                <MenuList>
+                  {renderNavigation()}
+                </MenuList>
+              </Menu>
+            </Box>
+          )}
+          <Flex direction={isMobile ? 'column' : 'row'} flex={1}>
+            {!isMobile && (
+              <Box w='250px' borderRight='1px' borderColor={borderColor} p={6}>
+                {renderNavigation()}
+              </Box>
+            )}
+            <Box flex={1} p={isMobile ? 4 : 10} bg='gray.50'>
+              <Box bg={bgColor} shadow='lg' rounded='lg' p={isMobile ? 4 : 9} ref={targetRef}>
+                {isSubmitted ? (
+                  renderSubmittedForm()
+                ) : (
+                  <>
+                    <form onSubmit={handleSubmit}>
+                      {activeSection === "CLIENT INFO"
+                        ? renderClientInfo()
+                        : renderTreatmentNote()}
+                    </form>
+                  </>
+                )}
+              </Box>
+              {(activeSection !== "CLIENT INFO" && !isSubmitted) && (
+                <HStack justifyContent='flex-end' mt={8} spacing={4}>
+                  <Button colorScheme='gray'>Cancel</Button>
+                  <Button type='submit' colorScheme='teal' onClick={handleSubmit}>
+                    Submit
+                  </Button>
+                </HStack>
+              )}
+              {isSubmitted && (
+                <VStack spacing={4} mt={8} align="stretch">
+                  <Button onClick={handleSaveToPDF} colorScheme='blue' width="100%">
+                    Save to PDF
+                  </Button>
+                  <Button onClick={handleBackToEdit} colorScheme='gray' width="100%">
+                    Back to Edit
+                  </Button>
+                </VStack>
+              )}
+            </Box>
+          </Flex>
+        </Flex>
+      </Container>
+    </Box>
+  );
+};
+
+export default SoapNote;

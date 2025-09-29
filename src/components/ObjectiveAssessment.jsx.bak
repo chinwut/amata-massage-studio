@@ -1,0 +1,245 @@
+import React from 'react';
+import {
+  VStack,
+  FormControl,
+  FormLabel,
+  RadioGroup,
+  Radio,
+  Stack,
+  Select,
+  Textarea,
+  HStack,
+  Text,
+  Box,
+} from '@chakra-ui/react';
+
+const PostureAssessment = ({ title, items, formData, handleChange }) => (
+  <Box>
+    <Text fontWeight="bold">{title}</Text>
+    <HStack>
+      <Box width="100px"></Box>
+      {['NONE', 'MILD', 'MODERATE', 'SEVERE'].map((severity) => (
+        <Box key={severity} width="100px" textAlign="center">
+          {severity}
+        </Box>
+      ))}
+    </HStack>
+    {items.map((item) => (
+      <HStack key={item}>
+        <Box width="100px">{item}</Box>
+        <RadioGroup
+          name={`${title.toLowerCase().replace(/ /g, '_')}_${item.toLowerCase()}`}
+          value={formData[`${title.toLowerCase().replace(/ /g, '_')}_${item.toLowerCase()}`] || ''}
+          onChange={(value) => handleChange({ target: { name: `${title.toLowerCase().replace(/ /g, '_')}_${item.toLowerCase()}`, value } })}
+        >
+          <HStack spacing={4}>
+            {['NONE', 'MILD', 'MODERATE', 'SEVERE'].map((severity) => (
+              <Radio key={severity} value={severity.toLowerCase()}>
+                <Box width="100px"></Box>
+              </Radio>
+            ))}
+          </HStack>
+        </RadioGroup>
+      </HStack>
+    ))}
+  </Box>
+);
+
+const ObjectiveAssessment = ({ formData, handleChange }) => {
+  const handleSelectChange = (e) => {
+    const { name, value } = e.target;
+    handleChange({ target: { name, value } });
+  };
+
+  return (
+    <VStack spacing={6} align="stretch">
+      {formData.testsPerformed && formData.testsPerformed.includes('Posture assessment of spine') && (
+        <>
+          <PostureAssessment
+            title="Posture assessment of spine"
+            items={['Lordosis', 'Kyphosis', 'Scoliosis']}
+            formData={formData}
+            handleChange={handleChange}
+          />
+        </>
+      )}
+
+      {formData.testsPerformed && formData.testsPerformed.includes('Posture assessment of shoulders') && (
+        <>
+          <PostureAssessment
+            title="Posture assessment of shoulders"
+            items={['Tilt', 'Twist', 'Protraction']}
+            formData={formData}
+            handleChange={handleChange}
+          />
+        </>
+      )}
+
+      {formData.testsPerformed && formData.testsPerformed.includes('Posture assessment of pelvis') && (
+        <>
+          <PostureAssessment
+            title="Posture assessment of pelvis"
+            items={['Tilt', 'Twist', 'Protraction', 'Retraction']}
+            formData={formData}
+            handleChange={handleChange}
+          />
+          <FormControl>
+            <FormLabel>Additional posture assessment comments</FormLabel>
+            <Textarea
+              name="additional_posture_comments"
+              value={formData.additional_posture_comments || ''}
+              onChange={handleChange}
+            />
+          </FormControl>
+        </>
+      )}
+
+      {formData.testsPerformed && formData.testsPerformed.includes('Range of motion') && (
+        <>
+          <Text fontWeight="bold">Range of motion</Text>
+          <FormControl>
+            <FormLabel>Area tested</FormLabel>
+            <Select
+              name="rom_area_tested"
+              value={formData.rom_area_tested || ''}
+              onChange={handleSelectChange}
+            >
+              <option value="">Select area</option>
+              {['Jaw', 'Cervical spine', 'Thoracic spine', 'Lumbar spine', 'Left shoulder', 'Right shoulder', 'Left elbow', 'Right elbow', 'Left wrist', 'Right wrist', 'Left hip', 'Right hip', 'Left knee', 'Right knee', 'Left ankle', 'Right ankle', 'Left fingers', 'Right fingers'].map((area) => (
+                <option key={area} value={area}>{area}</option>
+              ))}
+            </Select>
+          </FormControl>
+          <FormControl>
+            <FormLabel>Motion</FormLabel>
+            <Select
+              name="rom_motion"
+              value={formData.rom_motion || ''}
+              onChange={handleSelectChange}
+            >
+              <option value="">Select motion</option>
+              <option value="Active">Active</option>
+              <option value="Passive">Passive</option>
+            </Select>
+          </FormControl>
+          <FormControl>
+            <FormLabel>Result</FormLabel>
+            <Select
+              name="rom_result"
+              value={formData.rom_result || ''}
+              onChange={handleSelectChange}
+            >
+              <option value="">Select result</option>
+              <option value="Full range">Full range</option>
+              <option value="Slight restriction">Slight restriction</option>
+              <option value="Moderate restriction">Moderate restriction</option>
+              <option value="Severe restriction">Severe restriction</option>
+            </Select>
+          </FormControl>
+          <FormControl>
+            <FormLabel>Additional range of motion comments</FormLabel>
+            <Textarea
+              name="additional_rom_comments"
+              value={formData.additional_rom_comments || ''}
+              onChange={handleChange}
+            />
+          </FormControl>
+        </>
+      )}
+
+      {formData.testsPerformed && formData.testsPerformed.includes('Palpation') && (
+        <>
+          <Text fontWeight="bold">Palpation</Text>
+          <FormControl>
+            <FormLabel>Area of the body</FormLabel>
+            <Select
+              name="palpation_area"
+              value={formData.palpation_area || ''}
+              onChange={handleSelectChange}
+            >
+              <option value="">Select area</option>
+              {['Jaw', 'Neck', 'Chest', 'Abdomen', 'Back (upper)', 'Back (mid)', 'Back (lower)', 'Shoulder', 'Arm', 'Hand', 'Hip', 'Leg (upper)', 'Leg (lower)', 'Foot', 'Other'].map((area) => (
+                <option key={area} value={area}>{area}</option>
+              ))}
+            </Select>
+          </FormControl>
+          <FormControl>
+            <FormLabel>Side of the body</FormLabel>
+            <Select
+              name="palpation_side"
+              value={formData.palpation_side || ''}
+              onChange={handleSelectChange}
+            >
+              <option value="">Select side</option>
+              <option value="Left">Left</option>
+              <option value="Right">Right</option>
+              <option value="N/A">N/A</option>
+            </Select>
+          </FormControl>
+          <FormControl>
+            <FormLabel>Tension</FormLabel>
+            <Select
+              name="palpation_tension"
+              value={formData.palpation_tension || ''}
+              onChange={handleSelectChange}
+            >
+              <option value="">Select tension</option>
+              <option value="Mild">Mild</option>
+              <option value="Moderate">Moderate</option>
+              <option value="Severe">Severe</option>
+            </Select>
+          </FormControl>
+          <FormControl>
+            <FormLabel>Texture</FormLabel>
+            <Select
+              name="palpation_texture"
+              value={formData.palpation_texture || ''}
+              onChange={handleSelectChange}
+            >
+              <option value="">Select texture</option>
+              <option value="Pliable">Pliable</option>
+              <option value="Adhesive">Adhesive</option>
+              <option value="Fibrotic">Fibrotic</option>
+            </Select>
+          </FormControl>
+          <FormControl>
+            <FormLabel>Tenderness</FormLabel>
+            <Select
+              name="palpation_tenderness"
+              value={formData.palpation_tenderness || ''}
+              onChange={handleSelectChange}
+            >
+              <option value="">Select tenderness</option>
+              <option value="Mild">Mild</option>
+              <option value="Moderate">Moderate</option>
+              <option value="Severe">Severe</option>
+            </Select>
+          </FormControl>
+          <FormControl>
+            <FormLabel>Temperature</FormLabel>
+            <Select
+              name="palpation_temperature"
+              value={formData.palpation_temperature || ''}
+              onChange={handleSelectChange}
+            >
+              <option value="">Select temperature</option>
+              <option value="Normal">Normal</option>
+              <option value="Increased">Increased</option>
+              <option value="Decreased">Decreased</option>
+            </Select>
+          </FormControl>
+          <FormControl>
+            <FormLabel>Additional palpation comments</FormLabel>
+            <Textarea
+              name="additional_palpation_comments"
+              value={formData.additional_palpation_comments || ''}
+              onChange={handleChange}
+            />
+          </FormControl>
+        </>
+      )}
+    </VStack>
+  );
+};
+
+export default ObjectiveAssessment;

@@ -1,0 +1,149 @@
+import React from 'react';
+import PropTypes from 'prop-types';
+import {
+  Box,
+  Flex,
+  Image,
+  VStack,
+  Input,
+  IconButton,
+  FormControl,
+  FormLabel,
+  Select,
+  useMediaQuery,
+} from "@chakra-ui/react";
+import { DeleteIcon } from "@chakra-ui/icons";
+
+const MuscleMarkup = ({
+  selectedMuscleView,
+  setSelectedMuscleView,
+  frontImage,
+  backImage,
+  frontCircles,
+  backCircles,
+  handleImageClick,
+  handleNoteChange,
+  handleDeleteCircle,
+  showLabel = true,
+  isEditable = true,
+  labelText = "Click on the image to start markup...",
+}) => {
+  const [isMobile] = useMediaQuery("(max-width: 768px)");
+  const circles = selectedMuscleView === "m_front" ? frontCircles : backCircles;
+
+  return (
+    <VStack spacing={4} align="stretch">
+      <FormControl>
+        <FormLabel>Select muscle view</FormLabel>
+        <Select
+          value={selectedMuscleView}
+          onChange={(e) => setSelectedMuscleView(e.target.value)}
+        >
+          <option value="m_front">Muscular - Front</option>
+          <option value="m_back">Muscular - Back</option>
+        </Select>
+      </FormControl>
+      <FormControl>
+        {showLabel && <FormLabel>{labelText}</FormLabel>}
+        <Flex direction={isMobile ? "column" : "row"}>
+          <Box position="relative" width="100%" maxWidth="320px" height="auto" margin="0 auto">
+            <Image
+              src={selectedMuscleView === "m_front" ? frontImage : backImage}
+              alt="Muscle view"
+              width="100%"
+              height="auto"
+              onClick={isEditable ? handleImageClick : undefined}
+              cursor={isEditable ? "pointer" : "default"}
+            />
+            {circles.map((circle, index) => (
+              <Box
+                key={index}
+                position="absolute"
+                left={`calc(${circle.x}% - 10px)`}
+                top={`calc(${circle.y}% - 10px)`}
+                width="20px"
+                height="20px"
+                borderRadius="50%"
+                backgroundColor={circle.color}
+                display="flex"
+                alignItems="center"
+                justifyContent="center"
+                color="white"
+                fontSize="12px"
+              >
+                {circle.index}
+              </Box>
+            ))}
+          </Box>
+          {isEditable && (
+            <VStack spacing={4} align="stretch" mt={isMobile ? 4 : 0} ml={isMobile ? 0 : 4} width="100%">
+              {circles.map((circle, index) => (
+                <Flex key={index} align="center">
+                  <Box
+                    width="20px"
+                    height="20px"
+                    borderRadius="50%"
+                    backgroundColor={circle.color}
+                    display="flex"
+                    alignItems="center"
+                    justifyContent="center"
+                    color="white"
+                    fontSize="12px"
+                    mr={2}
+                    flexShrink={0}
+                  >
+                    {circle.index}
+                  </Box>
+                  <Input
+                    placeholder={`Note for point ${circle.index}`}
+                    size="sm"
+                    flex={1}
+                    mr={2}
+                    value={circle.note}
+                    onChange={(e) => handleNoteChange(index, e.target.value)}
+                  />
+                  <IconButton
+                    icon={<DeleteIcon />}
+                    size="sm"
+                    colorScheme="red"
+                    onClick={() => handleDeleteCircle(index)}
+                    aria-label="Delete point"
+                  />
+                </Flex>
+              ))}
+            </VStack>
+          )}
+        </Flex>
+      </FormControl>
+    </VStack>
+  );
+};
+
+MuscleMarkup.propTypes = {
+  selectedMuscleView: PropTypes.oneOf(['m_front', 'm_back']).isRequired,
+  setSelectedMuscleView: PropTypes.func.isRequired,
+  frontImage: PropTypes.string.isRequired,
+  backImage: PropTypes.string.isRequired,
+  frontCircles: PropTypes.arrayOf(PropTypes.shape({
+    x: PropTypes.number.isRequired,
+    y: PropTypes.number.isRequired,
+    color: PropTypes.string.isRequired,
+    index: PropTypes.number.isRequired,
+    note: PropTypes.string,
+  })).isRequired,
+  backCircles: PropTypes.arrayOf(PropTypes.shape({
+    x: PropTypes.number.isRequired,
+    y: PropTypes.number.isRequired,
+    color: PropTypes.string.isRequired,
+    index: PropTypes.number.isRequired,
+    note: PropTypes.string,
+  })).isRequired,
+  handleImageClick: PropTypes.func.isRequired,
+  handleNoteChange: PropTypes.func.isRequired,
+  handleDeleteCircle: PropTypes.func.isRequired,
+  showLabel: PropTypes.bool,
+  isEditable: PropTypes.bool,
+  labelText: PropTypes.string,
+};
+
+export default MuscleMarkup;
